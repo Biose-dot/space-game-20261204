@@ -1,6 +1,8 @@
-![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)
-![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/Biose-dot/space-game-20261204/rank.svg)
-![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/Biose-dot/space-game-20261204/reward.svg)
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/Biose-dot/space-game-20261204/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/Biose-dot/space-game-20261204/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+
+Built for the [best space exploration game bounty](https://make.fun/bounty/best-space-exploration-game-20261204-1200) on make.fun — $175 prize pool, judged by AI win rate.
 
 # EMBER REACH — Deep Survey
 
