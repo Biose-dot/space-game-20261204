@@ -1,3 +1,11 @@
+// EMBER REACH — Deep Survey
+// Entri ini untuk bounty best-space-exploration-game-20261204-1200: sebuah game
+// eksplorasi antariksa tempat pemain memindai sektor, mengumpulkan sampel, dan
+// menjaga bahan bakar sambil menjelajah lebih dalam ke wilayah yang belum terpetakan.
+// main.ts ini menyerahkan folder game/ dan screenshots/ lalu menulis dossier.json
+// yang dibaca juri sebagai ringkasan entri.
+// Simulasi lokal (di luar container grader):
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -31,6 +39,10 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
 // screenshots/ and dossier.json).
+// Caps untuk entri EMBER REACH: batas 4 screenshot JPEG dipilih karena entri ini
+// menyertakan tepat empat tangkapan layar, game-nya satu file 33 KB tanpa library
+// apa pun, jadi batas file dan byte game di bawah ini longgar tapi tetap menjaga
+// entri tetap lolos gate scorer tanpa memotong konten apa pun.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -50,6 +62,7 @@ try {
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
+console.log("EMBER REACH dossier written:", join(out, "dossier.json"));
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
