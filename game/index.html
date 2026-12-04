@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBER REACH — Deep Survey</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04060f; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #dfe9ff; }
+  #wrap { position: relative; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(2,6,20,.92), rgba(2,6,20,.55) 80%, transparent);
+    font-size: 14px; align-items: center; pointer-events: none; }
+  .hud .title { font-weight: 800; letter-spacing: 2px; color: #ffb347; font-size: 16px; margin-right: 6px; }
+  .pill { background: rgba(10,22,48,.85); border: 1px solid #2b4a7a; border-radius: 20px;
+    padding: 5px 12px; white-space: nowrap; }
+  .pill b { color: #ffd166; }
+  .pill .bar { display: inline-block; width: 70px; height: 8px; background: #13233f; border-radius: 4px;
+    vertical-align: middle; margin-left: 6px; overflow: hidden; }
+  .pill .bar i { display: block; height: 100%; background: #37d67a; }
+  .pill .bar.fuel i { background: #ff9f43; }
+  .pill .bar.hull i { background: #37d67a; }
+  #objective { position: absolute; top: 54px; left: 12px; max-width: 320px; font-size: 13px;
+    background: rgba(4,12,30,.82); border: 1px solid #2b4a7a; border-left: 3px solid #ffb347;
+    border-radius: 8px; padding: 9px 11px; line-height: 1.45; }
+  #objective b { color: #ffd166; }
+  #log { position: absolute; right: 12px; bottom: 64px; width: 330px; max-height: 220px; overflow: hidden;
+    background: rgba(4,12,30,.82); border: 1px solid #2b4a7a; border-radius: 8px; padding: 8px 10px;
+    font-size: 12.5px; line-height: 1.5; }
+  #log h3 { font-size: 11px; letter-spacing: 2px; color: #7fb2ff; margin-bottom: 4px; }
+  #log div { border-bottom: 1px solid rgba(60,90,140,.35); padding: 2px 0; }
+  #log div:last-child { border-bottom: none; }
+  #log .good { color: #7dffb0; } #log .warn { color: #ffb347; } #log .find { color: #ffd166; }
+  #controls { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; }
+  #controls button { pointer-events: auto; cursor: pointer; background: #12305e; color: #eaf2ff;
+    border: 1px solid #4a7dd6; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 700; }
+  #controls button:hover { background: #1d4a8f; }
+  #controls button:disabled { opacity: .45; cursor: default; }
+  #hint { position: absolute; bottom: 12px; right: 12px; font-size: 12px; color: #9db8e8;
+    background: rgba(4,12,30,.75); padding: 7px 10px; border-radius: 8px; border: 1px solid #24406e; }
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(2,5,16,.72); text-align: center; }
+  #overlay.hidden { display: none; }
+  .panel { max-width: 640px; background: rgba(6,16,38,.95); border: 1px solid #3a5ea8; border-radius: 14px;
+    padding: 28px 32px; box-shadow: 0 0 60px rgba(80,140,255,.25); }
+  .panel h1 { color: #ffb347; letter-spacing: 4px; font-size: 34px; }
+  .panel h2 { color: #7fb2ff; font-size: 15px; letter-spacing: 3px; margin: 4px 0 14px; font-weight: 600; }
+  .panel p { font-size: 14.5px; line-height: 1.6; color: #c9d8f5; margin-bottom: 10px; }
+  .panel .keys { font-size: 13px; color: #9db8e8; }
+  .panel .keys b { color: #ffd166; }
+  .bigbtn { margin-top: 14px; cursor: pointer; background: #ff9f43; color: #1a0e00; border: none;
+    border-radius: 10px; padding: 13px 30px; font-size: 17px; font-weight: 800; letter-spacing: 1px; }
+  .bigbtn:hover { background: #ffc06e; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; text-align: left; font-size: 15px; margin: 12px 0; }
+  .stats b { color: #ffd166; float: right; }
+  #toast { position: absolute; top: 110px; left: 50%; transform: translateX(-50%); font-size: 20px;
+    font-weight: 800; letter-spacing: 1px; color: #ffd166; text-shadow: 0 2px 12px #000; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div class="hud" id="hud">
+    <span class="title">EMBER REACH</span>
+    <span class="pill">FUEL <b id="hFuel">100</b><span class="bar fuel"><i id="hFuelBar" style="width:100%"></i></span></span>
+    <span class="pill">HULL <b id="hHull">100</b><span class="bar hull"><i id="hHullBar" style="width:100%"></i></span></span>
+    <span class="pill">ORE <b id="hOre">0</b></span>
+    <span class="pill">CRYSTAL <b id="hCrystal">0</b></span>
+    <span class="pill">CREDITS <b id="hCredits">0</b></span>
+    <span class="pill">SURVEYED <b id="hSurvey">0/6</b></span>
+    <span class="pill">TIME <b id="hTime">00:00</b></span>
+  </div>
+  <div id="objective"><b>MISSION:</b> <span id="objText">Survey all 6 planets, find the Lost Beacon, then return to Haven Station.</span></div>
+  <div id="toast"></div>
+  <div id="log"><h3>DISCOVERY LOG</h3><div id="logBody"></div></div>
+  <div id="controls">
+    <button id="btnScan">SCAN / MINE [E]</button>
+    <button id="btnBrake">BRAKE [Space]</button>
+    <button id="btnSound">SOUND: ON</button>
+  </div>
+  <div id="hint">WASD / Arrows — thrust &amp; steer &nbsp;•&nbsp; Click a planet to autopilot &nbsp;•&nbsp; E — scan/mine &nbsp;•&nbsp; R — restart</div>
+  <div id="overlay"><div class="panel" id="panel"></div></div>
+</div>
+<script>
+"use strict";
+/* EMBER REACH — Deep Survey. Original 2D space exploration game.
+   One file, no network: canvas art, WebAudio bleeps, mulberry32 RNG. */
+
+// ---------- RNG (seeded, deterministic for ?seed=N) ----------
+const params = new URLSearchParams(location.search);
+const shot = params.get("shot") || "";
+const seed = parseInt(params.get("seed") || "20261204", 10) || 20261204;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rng = mulberry32(seed);
+function rr(a,b){return a+rng()*(b-a);}
+function pick(arr){return arr[Math.floor(rng()*arr.length)];}
+
+// ---------- World ----------
+const W = 5200, H = 3600;                 // world size
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+// Starfield (3 parallax layers) + nebula blobs, fixed by seed.
+const stars = [];
+for (let l=0;l<3;l++) for (let i=0;i<220;i++)
+  stars.push({x:rr(0,W),y:rr(0,H),r:rr(.5,1.6+l*.7),a:rr(.35,1),l});
+const nebulas = [];
+for (let i=0;i<14;i++) nebulas.push({x:rr(0,W),y:rr(0,H),r:rr(220,520),
+  c:pick(["rgba(90,40,160,","rgba(20,90,140,","rgba(160,50,80,","rgba(30,110,90,"])});
+const station = { name:"Haven Station", x:W/2, y:H/2, r:46, type:"station" };
+
+// Six distinct planets, spread across the map.
+const planets = [
+ {name:"Pyraxis",   x: 900, y: 700, r:74, base:"#c0392b", dark:"#5e130c", glow:"#ff6b4a",
+  kind:"Lava world",      desc:"Rivers of molten rock braid across a cracked black crust.",
+  survey:"Pyraxis surveyed — lava flows mapped, +40 Ore.", res:{ore:40,crystal:0,credits:60}},
+ {name:"Glacies",   x:4300, y: 800, r:66, base:"#a8d8ff", dark:"#4a7fb5", glow:"#cfeaff",
+  kind:"Ice world",       desc:"Frozen oceans hide warm vents under a kilometre of ice.",
+  survey:"Glacies surveyed — sub-ice vents found, +25 Crystal.", res:{ore:0,crystal:25,credits:70}},
+ {name:"Verdania",  x: 800, y:2900, r:82, base:"#2e8b57", dark:"#123f26", glow:"#7dffb0",
+  kind:"Forest world",    desc:"A single green canopy covers the whole planet, breathing oxygen.",
+  survey:"Verdania surveyed — bio-signatures catalogued, +30 Crystal.", res:{ore:10,crystal:30,credits:80}},
+ {name:"Duneshard", x:4400, y:2900, r:70, base:"#d9a05b", dark:"#7a4a1e", glow:"#ffd166",
+  kind:"Desert world",    desc:"Dunes of glass sand shift over buried cities.",
+  survey:"Duneshard surveyed — buried ruins charted, +50 Ore.", res:{ore:50,crystal:5,credits:65}},
+ {name:"Zephyros",  x:2600, y: 420, r:110, base:"#b388eb", dark:"#4c2a7a", glow:"#d0a9ff",
+  kind:"Gas giant",       desc:"Storm bands wider than moons swirl around a calm blue eye.",
+  survey:"Zephyros surveyed — storm eye measured, +35 Crystal.", res:{ore:0,crystal:35,credits:90}},
+ {name:"Reliquia",  x:2600, y:3250, r:60, base:"#8d99ae", dark:"#3a4152", glow:"#e0e6f5",
+  kind:"Ancient ruins",   desc:"Dead towers older than any known civilisation point at the stars.",
+  survey:"Reliquia surveyed — alien glyphs decoded, +45 Ore.", res:{ore:45,crystal:10,credits:100}},
+];
+const anomalies = [
+ {name:"The Whisper", x:1500, y:1800, kind:"anomaly", desc:"A signal repeats your own ship name, backwards.",
+  found:"Anomaly: The Whisper — a signal repeats 'Kestrel' backwards.", bonus:{credits:120}},
+ {name:"Lost Beacon", x:3900, y:1800, kind:"beacon", desc:"An ancient beacon, still pulsing. This is what you came for.",
+  found:"LOST BEACON FOUND — its pulse points home. Return to Haven Station!", bonus:{credits:200}},
+ {name:"Void Bloom",  x:2600, y:1500, kind:"anomaly", desc:"A flower of light grows where no star should be.",
+  found:"Anomaly: Void Bloom — a flower of light, photographed for science.", bonus:{credits:100}},
+];
+// Asteroid belt: a ring of rocks around the centre.
+const asteroids = [];
+for (let i=0;i<90;i++){
+  const a = rr(0, Math.PI*2), d = rr(620, 1050);
+  asteroids.push({x:W/2+Math.cos(a)*d, y:H/2+Math.sin(a)*d*0.75, r:rr(10,30),
+    rot:rr(0,6.28), vr:rr(-.4,.4), vx:rr(-6,6), vy:rr(-6,6), mined:false});
+}
+// Fuel asteroids (mineable) scattered near planets.
+const fuelRocks = [];
+for (let i=0;i<16;i++) fuelRocks.push({x:rr(300,W-300), y:rr(300,H-300), r:rr(12,20),
+  rot:rr(0,6.28), vr:rr(-.3,.3), mined:false});
+
+// ---------- State ----------
+const S = {
+  mode:"title",           // title | play | win | over
+  ship:{x:station.x+90, y:station.y, vx:0, vy:0, angle:-Math.PI/2, thrust:false},
+  fuel:100, hull:100, ore:0, crystal:0, credits:0,
+  surveyed:{}, anomaliesFound:{}, beaconFound:false,
+  time:0, startTime:0, autopilot:null, log:[], particles:[], toast:"", toastT:0,
+  cam:{x:0,y:0}, sound:true, scanCooldown:0, shake:0,
+};
+const surveyedCount = () => planets.filter(p=>S.surveyed[p.name]).length;
+const $ = id => document.getElementById(id);
+function log(msg, cls){
+  S.log.unshift({msg, cls:cls||""}); if (S.log.length>9) S.log.pop();
+  $("logBody").innerHTML = S.log.map(e=>`<div class="${e.cls}">${e.msg}</div>`).join("");
+}
+function toast(msg){ S.toast=msg; S.toastT=2.2; $("toast").textContent=msg; }
+function fmtTime(s){ const m=Math.floor(s/60), ss=Math.floor(s%60);
+  return String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0"); }
+
+// ---------- Sound (WebAudio synthesis, no files) ----------
+let AC=null;
+function beep(freq,dur,type,vol){
+  if(!S.sound) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.08, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+dur);
+    o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+const sfx = {
+  scan:()=>beep(880,.25,"sine",.07),
+  find:()=>{beep(523,.15,"triangle",.09); setTimeout(()=>beep(784,.2,"triangle",.09),120);},
+  mine:()=>beep(220,.12,"square",.05),
+  hit:()=>beep(90,.25,"sawtooth",.12),
+  win:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.3,"triangle",.09),i*160));},
+  fuel:()=>beep(440,.2,"sine",.06),
+};
+
+// ---------- Input ----------
+const keys={};
+addEventListener("keydown", e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===" "){ e.preventDefault(); }
+  if(e.key.toLowerCase()==="e") doScan();
+  if(e.key.toLowerCase()==="r" && (S.mode==="win"||S.mode==="over")) restart();
+  if(e.key.toLowerCase()==="m") toggleSound();
+  if(e.key==="Enter" && S.mode==="title") startGame();
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase())) e.preventDefault();
+});
+addEventListener("keyup", e=>{ keys[e.key.toLowerCase()]=false; });
+canvas.addEventListener("click", e=>{
+  if(S.mode!=="play") return;
+  const wx=e.clientX+S.cam.x, wy=e.clientY+S.cam.y;
+  const targets=[station,...planets,...anomalies,...fuelRocks.filter(f=>!f.mined)];
+  let best=null, bd=1e9;
+  for(const t of targets){ const d=Math.hypot(t.x-wx,t.y-wy);
+    const reach=(t.r||20)+60;
+    if(d<bd && d<Math.max(reach,90)){ bd=d; best=t; } }
+  if(best){ S.autopilot=best; toast("Autopilot: "+best.name); beep(660,.1,"sine",.05); }
+  else { S.autopilot=null; }
+});
+$("btnScan").onclick=()=>{ if(S.mode==="play") doScan(); };
+$("btnBrake").onclick=()=>{ S.ship.vx*=.2; S.ship.vy*=.2; };
+$("btnSound").onclick=toggleSound;
+function toggleSound(){ S.sound=!S.sound; $("btnSound").textContent="SOUND: "+(S.sound?"ON":"OFF"); }
+
+// ---------- Actions ----------
+function nearestTarget(){
+  const sh=S.ship, list=[station,...planets,...anomalies,...fuelRocks.filter(f=>!f.mined)];
+  let best=null, bd=1e9;
+  for(const t of list){ const d=Math.hypot(t.x-sh.x,t.y-sh.y)-(t.r||20);
+    if(d<bd){ bd=d; best=t; } }
+  return {t:best, d:bd};
+}
+function doScan(){
+  if(S.mode!=="play" || S.scanCooldown>0) return;
+  S.scanCooldown=.6;
+  const {t,d}=nearestTarget();
+  if(!t || d>150){ toast("Nothing in scan range — fly closer."); beep(180,.15,"sine",.05); return; }
+  if(t===station){
+    if(S.fuel<100){ S.fuel=100; S.credits+=10; log("Refuelled at Haven Station. +10 Credits.", "good"); sfx.fuel(); toast("Refuelled — Fuel 100"); }
+    else if(surveyedCount()===6 && S.beaconFound){ winGame(); return; }
+    else { toast("Haven Station — refuelled. Survey "+(6-surveyedCount())+" more planet(s)."); S.fuel=100; }
+    return;
+  }
+  if(t.kind==="anomaly" || t.kind==="beacon"){
+    if(S.anomaliesFound[t.name]){ toast(t.name+" already logged."); return; }
+    S.anomaliesFound[t.name]=true; S.credits+=t.bonus.credits;
+    log(t.found, "find"); sfx.find(); toast(t.name+" discovered! +"+t.bonus.credits+" Credits");
+    if(t.kind==="beacon"){ S.beaconFound=true;
+      log("Mission update: return to Haven Station to complete the survey.", "warn"); }
+    burst(t.x,t.y,"#ffd166",26); return;
+  }
+  if(planets.includes(t)){
+    if(S.surveyed[t.name]){ toast(t.name+" already surveyed."); return; }
+    S.surveyed[t.name]=true;
+    S.ore+=t.res.ore; S.crystal+=t.res.crystal; S.credits+=t.res.credits;
+    log("Discovered: "+t.name+" — "+t.kind+". "+t.survey, "find");
+    log("+"+t.res.ore+" Ore, +"+t.res.crystal+" Crystal, +"+t.res.credits+" Credits", "good");
+    sfx.scan(); burst(t.x,t.y,t.glow,30); toast("Surveyed "+t.name+"!");
+    if(surveyedCount()===6 && !S.beaconFound)
+      log("All 6 planets surveyed! Find the Lost Beacon, then return home.", "warn");
+    return;
+  }
+  // Fuel rock: mine it.
+  t.mined=true; S.fuel=Math.min(100,S.fuel+35); S.ore+=15;
+  log("+35 Fuel, +15 Ore — mined a fuel asteroid.", "good");
+  sfx.mine(); burst(t.x,t.y,"#ff9f43",22); toast("Mined fuel asteroid! +35 Fuel");
+}
+function burst(x,y,color,n){
+  for(let i=0;i<n;i++) S.particles.push({x,y,vx:rr(-90,90),vy:rr(-90,90),life:rr(.4,1),color,r:rr(1.5,3.5)});
+}
+function winGame(){
+  S.mode="win"; sfx.win();
+  log("MISSION COMPLETE — survey delivered to Haven Station.", "find");
+  showPanel("MISSION COMPLETE",
+    "Survey of the Ember Reach system delivered. The Kestrel is home, and the Lost Beacon's pulse is now on every chart.",
+    `<div class="stats">
+      <span>Time</span><b>${fmtTime(S.time)}</b>
+      <span>Planets surveyed</span><b>${surveyedCount()} / 6</b>
+      <span>Anomalies found</span><b>${Object.keys(S.anomaliesFound).length} / 3</b>
+      <span>Ore</span><b>${S.ore}</b>
+      <span>Crystal</span><b>${S.crystal}</b>
+      <span>Credits earned</span><b>${S.credits}</b>
+    </div>`,
+    "FLY AGAIN [R]");
+}
+function gameOver(reason){
+  S.mode="over"; sfx.hit();
+  showPanel("MISSION LOST", reason,
+    `<div class="stats"><span>Planets surveyed</span><b>${surveyedCount()} / 6</b>
+     <span>Credits earned</span><b>${S.credits}</b><span>Time survived</span><b>${fmtTime(S.time)}</b></div>`,
+    "TRY AGAIN [R]");
+}
+function showPanel(h1,h2,body,btn){
+  $("panel").innerHTML = `<h1>${h1}</h1><h2>${h2}</h2>${body}
+    <button class="bigbtn" onclick="window.__start()">${btn}</button>
+    <p class="keys" style="margin-top:14px"><b>WASD / Arrows</b> thrust &amp; steer &nbsp;•&nbsp; <b>Click</b> a planet to autopilot &nbsp;•&nbsp; <b>E</b> scan / mine &nbsp;•&nbsp; <b>Space</b> brake &nbsp;•&nbsp; <b>M</b> mute</p>`;
+  $("overlay").classList.remove("hidden");
+}
+window.__start = ()=>{ if(S.mode==="title") startGame(); else restart(); };
+function startGame(){
+  S.mode="play"; S.startTime=performance.now();
+  $("overlay").classList.add("hidden");
+  log("Kestrel launched from Haven Station. Survey the 6 planets of Ember Reach.", "");
+  log("Tip: click a planet to autopilot there, press E to scan when close.", "");
+  beep(440,.2,"triangle",.07);
+}
+function restart(){
+  S.ship={x:station.x+90,y:station.y,vx:0,vy:0,angle:-Math.PI/2,thrust:false};
+  S.fuel=100; S.hull=100; S.ore=0; S.crystal=0; S.credits=0;
+  S.surveyed={}; S.anomaliesFound={}; S.beaconFound=false; S.time=0;
+  S.autopilot=null; S.log=[]; S.particles=[]; S.mode="play"; S.scanCooldown=0;
+  asteroids.forEach(a=>a.mined=false); fuelRocks.forEach(f=>f.mined=false);
+  $("logBody").innerHTML=""; $("overlay").classList.add("hidden");
+  log("Kestrel relaunched. The Ember Reach system awaits.", "");
+}
+
+// ---------- Update ----------
+function update(dt){
+  if(S.mode!=="play") return;
+  S.time+=dt; S.scanCooldown=Math.max(0,S.scanCooldown-dt);
+  const sh=S.ship;
+  // Autopilot: steer toward target, thrust, stop on arrival.
+  if(S.autopilot){
+    const t=S.autopilot, d=Math.hypot(t.x-sh.x,t.y-sh.y);
+    const stop=(t.r||20)+70;
+    if(d<stop){ S.autopilot=null; sh.vx*=.85; sh.vy*=.85; toast("Arrived at "+t.name+" — press E to scan."); }
+    else{
+      const want=Math.atan2(t.y-sh.y,t.x-sh.x);
+      let diff=want-sh.angle; while(diff>Math.PI)diff-=2*Math.PI; while(diff<-Math.PI)diff+=2*Math.PI;
+      sh.angle+=Math.max(-3*dt,Math.min(3*dt,diff));
+      sh.vx+=Math.cos(sh.angle)*130*dt; sh.vy+=Math.sin(sh.angle)*130*dt;
+      sh.thrust=true; S.fuel=Math.max(0,S.fuel-2.2*dt);
+    }
+  }
+  // Manual controls.
+  const left=keys["a"]||keys["arrowleft"], right=keys["d"]||keys["arrowright"];
+  const up=keys["w"]||keys["arrowup"], down=keys["s"]||keys["arrowdown"];
+  if(left) sh.angle-=3.2*dt;
+  if(right) sh.angle+=3.2*dt;
+  if(up){ sh.vx+=Math.cos(sh.angle)*170*dt; sh.vy+=Math.sin(sh.angle)*170*dt;
+    sh.thrust=true; S.fuel=Math.max(0,S.fuel-3.5*dt); S.autopilot=null; }
+  else if(!S.autopilot) sh.thrust=false;
+  if(down){ sh.vx*=.94; sh.vy*=.94; }
+  if(keys[" "]){ sh.vx*=.90; sh.vy*=.90; }
+  // Drag + move + clamp to world.
+  sh.vx*=.995; sh.vy*=.995;
+  sh.x+=sh.vx*dt; sh.y+=sh.vy*dt;
+  sh.x=Math.max(40,Math.min(W-40,sh.x)); sh.y=Math.max(40,Math.min(H-40,sh.y));
+  if(sh.thrust && Math.random()<.6)
+    S.particles.push({x:sh.x-Math.cos(sh.angle)*14,y:sh.y-Math.sin(sh.angle)*14,
+      vx:-Math.cos(sh.angle)*60+rr(-15,15),vy:-Math.sin(sh.angle)*60+rr(-15,15),
+      life:.4,color:"#ff9f43",r:rr(1.5,3)});
+  // Asteroid drift + collision.
+  for(const a of asteroids){
+    a.rot+=a.vr*dt; a.x+=a.vx*dt; a.y+=a.vy*dt;
+    if(a.x<20||a.x>W-20)a.vx*=-1; if(a.y<20||a.y>H-20)a.vy*=-1;
+    const d=Math.hypot(a.x-sh.x,a.y-sh.y);
+    if(d<a.r+13){
+      S.hull-=12; S.shake=.35; sfx.hit();
+      log("Hull hit by asteroid! −12 Hull.", "warn");
+      const push=Math.atan2(sh.y-a.y,sh.x-a.x);
+      sh.vx+=Math.cos(push)*160; sh.vy+=Math.sin(push)*160;
+      a.x-=Math.cos(push)*30; a.y-=Math.sin(push)*30;
+      burst(sh.x,sh.y,"#ff6b4a",14);
+      if(S.hull<=0){ S.hull=0; gameOver("The Kestrel's hull gave out in the asteroid belt. The survey data survived — fly again."); return; }
+    }
+  }
+  // Planet gravity-light collision: bounce softly, no damage.
+  for(const p of [...planets,station]){
+    const d=Math.hypot(p.x-sh.x,p.y-sh.y);
+    if(d<p.r+12){ const a=Math.atan2(sh.y-p.y,sh.x-p.x);
+      sh.x=p.x+Math.cos(a)*(p.r+13); sh.y=p.y+Math.sin(a)*(p.r+13);
+      sh.vx*=-.3; sh.vy*=-.3; }
+  }
+  // Fuel empty far from station = stranded.
+  if(S.fuel<=0){
+    const dHome=Math.hypot(station.x-sh.x,station.y-sh.y);
+    if(dHome>220) gameOver("Out of fuel, adrift far from Haven Station. The Kestrel sends one last beacon.");
+    else { S.fuel=2; } // drift home on fumes
+  }
+  // Particles.
+  S.particles=S.particles.filter(p=>(p.life-=dt)>0);
+  for(const p of S.particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; }
+  // Camera follows ship, clamped.
+  const tx=Math.max(0,Math.min(W-canvas.width, sh.x-canvas.width/2));
+  const ty=Math.max(0,Math.min(H-canvas.height, sh.y-canvas.height/2));
+  S.cam.x+=(tx-S.cam.x)*Math.min(1,5*dt); S.cam.y+=(ty-S.cam.y)*Math.min(1,5*dt);
+  S.shake=Math.max(0,S.shake-dt);
+  // HUD + objective.
+  $("hFuel").textContent=Math.round(S.fuel);
+  $("hFuelBar").style.width=S.fuel+"%";
+  $("hHull").textContent=Math.round(S.hull);
+  $("hHullBar").style.width=S.hull+"%";
+  $("hHullBar").style.background=S.hull<30?"#ff5b5b":"#37d67a";
+  $("hOre").textContent=S.ore; $("hCrystal").textContent=S.crystal;
+  $("hCredits").textContent=S.credits;
+  $("hSurvey").textContent=surveyedCount()+"/6";
+  $("hTime").textContent=fmtTime(S.time);
+  $("objText").textContent = surveyedCount()<6
+    ? "Survey all 6 planets ("+surveyedCount()+"/6). Fuel asteroids refill your tank."
+    : !S.beaconFound ? "All planets surveyed! Find the Lost Beacon, then return to Haven Station."
+    : "Lost Beacon found! Return to Haven Station to complete the mission.";
+  if(S.toastT>0){ S.toastT-=dt; if(S.toastT<=0) $("toast").textContent=""; }
+  $("btnScan").disabled = nearestTarget().d>150;
+}
+
+// ---------- Draw ----------
+function drawPlanet(p){
+  const g=ctx.createRadialGradient(p.x-p.r*.3,p.y-p.r*.3,p.r*.1,p.x,p.y,p.r);
+  g.addColorStop(0,p.base); g.addColorStop(.75,p.base); g.addColorStop(1,p.dark);
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+  // Atmosphere glow.
+  ctx.strokeStyle=p.glow; ctx.globalAlpha=.5; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(p.x,p.y,p.r+3,0,7); ctx.stroke(); ctx.globalAlpha=1;
+  // Craters / surface marks (seeded, stable per planet).
+  ctx.fillStyle="rgba(0,0,0,.18)";
+  const craters=[[ -.3,-.2,.22],[.25,.1,.16],[.05,-.45,.12],[-.45,.35,.14],[.4,-.3,.1]];
+  for(const [dx,dy,cr] of craters){ ctx.beginPath(); ctx.arc(p.x+dx*p.r,p.y+dy*p.r,p.r*cr,0,7); ctx.fill(); }
+  if(p.name==="Zephyros"){ // gas giant bands + ring
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=7;
+    for(const yy of [-.35,-.05,.25]){ ctx.beginPath();
+      ctx.ellipse(p.x,p.y+yy*p.r,p.r*.95,p.r*.16,0,0,7); ctx.stroke(); }
+    ctx.strokeStyle="rgba(220,200,255,.5)"; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.ellipse(p.x,p.y,p.r*1.5,p.r*.32,-.25,0,7); ctx.stroke();
+  }
+  if(p.name==="Pyraxis"){ ctx.strokeStyle="#ffdd55"; ctx.lineWidth=2.5; ctx.globalAlpha=.8;
+    ctx.beginPath(); ctx.moveTo(p.x-p.r*.7,p.y+p.r*.2);
+    ctx.quadraticCurveTo(p.x,p.y-p.r*.1,p.x+p.r*.6,p.y+p.r*.35); ctx.stroke(); ctx.globalAlpha=1; }
+  if(p.name==="Glacies"){ ctx.strokeStyle="rgba(255,255,255,.7)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(p.x-p.r*.5,p.y-p.r*.4); ctx.lineTo(p.x+p.r*.4,p.y+p.r*.3); ctx.stroke(); }
+  if(p.name==="Reliquia"){ ctx.fillStyle="rgba(255,240,180,.75)";
+    for(const [dx,dy] of [[-.2,-.3],[.15,-.1],[.3,.25]]){ ctx.fillRect(p.x+dx*p.r-3,p.y+dy*p.r-8,6,16); } }
+  // Surveyed checkmark + label.
+  ctx.fillStyle="#fff"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center";
+  ctx.shadowColor="#000"; ctx.shadowBlur=6;
+  ctx.fillText(p.name+(S.surveyed[p.name]?" ✓":""), p.x, p.y-p.r-12);
+  ctx.font="12px sans-serif"; ctx.fillStyle="#bcd2ff";
+  ctx.fillText(p.kind, p.x, p.y-p.r+ p.r*2+18);
+  ctx.shadowBlur=0;
+}
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#04060f"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const shx=(Math.random()-.5)*S.shake*14, shy=(Math.random()-.5)*S.shake*14;
+  ctx.save(); ctx.translate(-S.cam.x+shx,-S.cam.y+shy);
+  // Nebulas.
+  for(const n of nebulas){ const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r);
+    g.addColorStop(0,n.c+"0.20)"); g.addColorStop(1,n.c+"0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,7); ctx.fill(); }
+  // Stars with parallax.
+  for(const s of stars){
+    const px=s.x - S.cam.x*(0.25+s.l*0.2), py=s.y - S.cam.y*(0.25+s.l*0.2);
+    ctx.globalAlpha=s.a; ctx.fillStyle="#fff";
+    ctx.fillRect(px,py,s.r,s.r); ctx.globalAlpha=1;
+  }
+  // Orbit guide rings around station.
+  ctx.strokeStyle="rgba(90,130,200,.18)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(station.x,station.y,620,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(station.x,station.y,1050,0,7); ctx.stroke();
+  // Haven Station.
+  ctx.fillStyle="#1c2f55"; ctx.strokeStyle="#7fb2ff"; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(station.x,station.y,station.r,0,7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle="#ffb347"; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(station.x-station.r-22,station.y); ctx.lineTo(station.x+station.r+22,station.y); ctx.stroke();
+  ctx.fillStyle="#ffd166"; ctx.beginPath(); ctx.arc(station.x,station.y,10,0,7); ctx.fill();
+  ctx.fillStyle="#fff"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center";
+  ctx.shadowColor="#000"; ctx.shadowBlur=6;
+  ctx.fillText("Haven Station", station.x, station.y-station.r-12);
+  ctx.font="12px sans-serif"; ctx.fillStyle="#bcd2ff";
+  ctx.fillText("Home — refuel here", station.x, station.y+station.r+18); ctx.shadowBlur=0;
+  // Planets.
+  for(const p of planets) drawPlanet(p);
+  // Anomalies: pulsing markers.
+  const pulse=1+Math.sin(performance.now()/300)*.15;
+  for(const a of anomalies){
+    const done=S.anomaliesFound[a.name];
+    ctx.strokeStyle=done?"#7dffb0":"#ff5bd6"; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(a.x,a.y,20*pulse,0,7); ctx.stroke();
+    ctx.fillStyle=done?"#7dffb0":"#ff5bd6";
+    ctx.beginPath(); ctx.arc(a.x,a.y,5,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center";
+    ctx.shadowColor="#000"; ctx.shadowBlur=5;
+    ctx.fillText(done?"✓ "+a.name:"? "+a.name, a.x, a.y-30); ctx.shadowBlur=0;
+  }
+  // Asteroids + fuel rocks.
+  for(const a of asteroids){
+    ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(a.rot);
+    ctx.fillStyle="#6b7280"; ctx.strokeStyle="#9aa3b2"; ctx.lineWidth=1.5;
+    ctx.beginPath();
+    for(let i=0;i<7;i++){ const an=i/7*Math.PI*2, rad=a.r*(0.75+((i*37)%10)/40);
+      i?ctx.lineTo(Math.cos(an)*rad,Math.sin(an)*rad):ctx.moveTo(Math.cos(an)*rad,Math.sin(an)*rad); }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  for(const f of fuelRocks){ if(f.mined) continue;
+    ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.rot);
+    ctx.fillStyle="#b5651d"; ctx.strokeStyle="#ff9f43"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(0,0,f.r,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="#ffd166"; ctx.font="bold 11px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("FUEL",0,4); ctx.restore(); }
+  // Autopilot line.
+  if(S.autopilot){
+    ctx.strokeStyle="rgba(255,209,102,.6)"; ctx.setLineDash([8,8]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(S.ship.x,S.ship.y); ctx.lineTo(S.autopilot.x,S.autopilot.y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Ship (triangle + cockpit + thruster flame).
+  const sh=S.ship;
+  ctx.save(); ctx.translate(sh.x,sh.y); ctx.rotate(sh.angle);
+  if(sh.thrust){ ctx.fillStyle="#ff9f43";
+    ctx.beginPath(); ctx.moveTo(-12,-5); ctx.lineTo(-22-Math.random()*10,0); ctx.lineTo(-12,5); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle="#e8eefc"; ctx.strokeStyle="#4a7dd6"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(-12,-11); ctx.lineTo(-7,0); ctx.lineTo(-12,11); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle="#37d6ff"; ctx.beginPath(); ctx.arc(5,0,3.5,0,7); ctx.fill();
+  ctx.restore();
+  // Particles.
+  for(const p of S.particles){ ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); ctx.globalAlpha=1; }
+  // Scan-range ring around ship.
+  ctx.strokeStyle="rgba(127,178,255,.25)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(sh.x,sh.y,150,0,7); ctx.stroke();
+  ctx.restore();
+  drawMinimap();
+}
+function drawMinimap(){
+  const mw=190, mh=132, ox=canvas.width-mw-14, oy=canvas.height-mh-14;
+  ctx.fillStyle="rgba(4,12,30,.8)"; ctx.strokeStyle="#2b4a7a"; ctx.lineWidth=1;
+  ctx.fillRect(ox,oy,mw,mh); ctx.strokeRect(ox,oy,mw,mh);
+  const sx=v=>ox+v/W*mw, sy=v=>oy+v/H*mh;
+  ctx.fillStyle="#ffb347"; ctx.beginPath(); ctx.arc(sx(station.x),sy(station.y),3.5,0,7); ctx.fill();
+  for(const p of planets){ ctx.fillStyle=S.surveyed[p.name]?"#7dffb0":p.base;
+    ctx.beginPath(); ctx.arc(sx(p.x),sy(p.y),4,0,7); ctx.fill(); }
+  for(const a of anomalies){ ctx.fillStyle=S.anomaliesFound[a.name]?"#7dffb0":"#ff5bd6";
+    ctx.beginPath(); ctx.arc(sx(a.x),sy(a.y),3,0,7); ctx.fill(); }
+  ctx.strokeStyle="#fff"; ctx.strokeRect(sx(S.cam.x)-1,sy(S.cam.y)-1,canvas.width/W*mw,canvas.height/H*mh);
+  ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(sx(S.ship.x),sy(S.ship.y),3,0,7); ctx.fill();
+  ctx.fillStyle="#9db8e8"; ctx.font="11px sans-serif"; ctx.textAlign="left";
+  ctx.fillText("EMBER REACH — MAP", ox+6, oy+13);
+}
+
+// ---------- Deterministic screenshot modes (?shot=) ----------
+function applyShot(){
+  if(!shot) return;
+  // Centre camera on the ship for a composed frame.
+  S.cam.x=Math.max(0,Math.min(W-canvas.width, S.ship.x-canvas.width/2));
+  S.cam.y=Math.max(0,Math.min(H-canvas.height, S.ship.y-canvas.height/2));
+  if(shot==="start"){
+    S.mode="title";
+    showPanel("EMBER REACH","DEEP SURVEY",
+      `<p>You are the survey pilot of the <b>Kestrel</b>, alone in the Ember Reach system.
+      Six planets wait to be charted, three anomalies whisper in the dark, and somewhere out there
+      pulses the <b>Lost Beacon</b>. Chart them all — then come home.</p>
+      <p class="keys"><b>WASD / Arrows</b> thrust &amp; steer &nbsp;•&nbsp; <b>Click</b> a planet to autopilot &nbsp;•&nbsp; <b>E</b> scan / mine &nbsp;•&nbsp; <b>Space</b> brake</p>`,
+      "LAUNCH SURVEY");
+  } else if(shot==="play"){
+    S.mode="play"; $("overlay").classList.add("hidden");
+    S.ship.x=planets[0].x+planets[0].r+130; S.ship.y=planets[0].y-40; S.ship.angle=Math.PI;
+    S.fuel=62; S.hull=84; S.ore=95; S.crystal=40; S.credits=310;
+    S.surveyed={Pyraxis:true, Glacies:true};
+    S.anomaliesFound={"The Whisper":true};
+    S.time=247;
+    log("Discovered: Pyraxis — Lava world. Rivers of molten rock braid across a cracked black crust.","find");
+    log("+40 Ore, +0 Crystal, +60 Credits","good");
+    log("Discovered: Glacies — Ice world. Frozen oceans hide warm vents under a kilometre of ice.","find");
+    log("Anomaly: The Whisper — a signal repeats 'Kestrel' backwards.","find");
+    log("+35 Fuel, +15 Ore — mined a fuel asteroid.","good");
+    S.cam.x=Math.max(0,Math.min(W-canvas.width, S.ship.x-canvas.width/2));
+    S.cam.y=Math.max(0,Math.min(H-canvas.height, S.ship.y-canvas.height/2));
+    // Refresh HUD numbers for the shot.
+    $("hFuel").textContent="62"; $("hFuelBar").style.width="62%";
+    $("hHull").textContent="84"; $("hHullBar").style.width="84%";
+    $("hOre").textContent="95"; $("hCrystal").textContent="40";
+    $("hCredits").textContent="310"; $("hSurvey").textContent="2/6"; $("hTime").textContent="04:07";
+    $("objText").textContent="Survey all 6 planets (2/6). Fuel asteroids refill your tank.";
+  } else if(shot==="end"){
+    S.mode="win"; S.time=812; S.ore=185; S.crystal=105; S.credits=740;
+    S.surveyed={}; planets.forEach(p=>S.surveyed[p.name]=true);
+    S.anomaliesFound={}; anomalies.forEach(a=>S.anomaliesFound[a.name]=true);
+    S.beaconFound=true; S.fuel=88; S.hull=91;
+    log("MISSION COMPLETE — survey delivered to Haven Station.","find");
+    log("LOST BEACON FOUND — its pulse points home. Return to Haven Station!","find");
+    winGame();
+  }
+}
+
+// ---------- Boot ----------
+if(!shot){
+  showPanel("EMBER REACH","DEEP SURVEY",
+    `<p>You are the survey pilot of the <b>Kestrel</b>, alone in the Ember Reach system.
+    Six planets wait to be charted, three anomalies whisper in the dark, and somewhere out there
+    pulses the <b>Lost Beacon</b>. Chart them all — then come home.</p>
+    <p class="keys"><b>WASD / Arrows</b> thrust &amp; steer &nbsp;•&nbsp; <b>Click</b> a planet to autopilot &nbsp;•&nbsp; <b>E</b> scan / mine &nbsp;•&nbsp; <b>Space</b> brake</p>`,
+    "LAUNCH SURVEY");
+}
+applyShot();
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
